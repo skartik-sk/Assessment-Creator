@@ -147,6 +147,7 @@ async function generateQuestionPaperWithAI(
   data: GenerateJobData
 ): Promise<Omit<GeneratedPaper, 'id' | 'createdAt'>> {
   if (!env.AI_API_KEY) {
+    console.error('[WORKER] No AI_API_KEY configured, using demo mode');
     const demoPaper = buildPaperFromAssignment(buildAssignmentFromJob(data));
     return {
       assignmentId: demoPaper.assignmentId,
@@ -159,6 +160,10 @@ async function generateQuestionPaperWithAI(
       answerKey: demoPaper.answerKey,
     };
   }
+
+  console.log('[WORKER] Starting AI generation for assignment:', data.assignmentId);
+  console.log('[WORKER] AI API URL:', env.AI_API_URL);
+  console.log('[WORKER] AI Model:', env.AI_MODEL);
 
   const prompt = `Create a structured question paper in JSON.
 School: ${data.school}
@@ -186,30 +191,42 @@ Uploaded source file: ${
 
 Return valid JSON only with keys school, subject, classLevel, timeAllowed, maxMarks, sections[].`;
 
-  const { text } = await generateText({
-    model: aiProvider.chatModel(env.AI_MODEL),
-    prompt,
-    temperature: 0.4,
-  });
+  try {
+    console.log('[WORKER] Calling AI API...');
+    const { text } = await generateText({
+      model: aiProvider.chatModel(env.AI_MODEL),
+      prompt,
+      temperature: 0.4,
+    });
+    console.log('[WORKER] AI API Response length:', text.length);
+    console.log('[WORKER] AI API Response preview:', text.substring(0, 200));
 
-  const parsed = parseAiResponse(text);
-  const assignment = buildAssignmentFromJob(data);
-  const sections = normalizeSections(assignment.questionTypes, parsed.sections);
+    const parsed = parseAiResponse(text);
+    console.log('[WORKER] Parsed sections count:', parsed.sections?.length || 0);
 
-  return {
-    assignmentId: data.assignmentId,
-    school: parsed.school || assignment.school,
-    subject: parsed.subject || assignment.subject,
-    classLevel: parsed.classLevel || assignment.classLevel,
-    timeAllowed: parsed.timeAllowed || assignment.timeAllowed,
-    maxMarks: parsed.maxMarks || assignment.maxMarks,
-    sections,
-    answerKey: sections.flatMap((section) =>
-      section.questions.map(
-        (question, index) => `${section.title} Q${index + 1}: A well-structured answer should address ${question.text}`
-      )
-    ),
-  };
+    const assignment = buildAssignmentFromJob(data);
+    const sections = normalizeSections(assignment.questionTypes, parsed.sections);
+
+    console.log('[WORKER] Final sections count:', sections.length);
+
+    return {
+      assignmentId: data.assignmentId,
+      school: parsed.school || assignment.school,
+      subject: parsed.subject || assignment.subject,
+      classLevel: parsed.classLevel || assignment.classLevel,
+      timeAllowed: parsed.timeAllowed || assignment.timeAllowed,
+      maxMarks: parsed.maxMarks || assignment.maxMarks,
+      sections,
+      answerKey: sections.flatMap((section) =>
+        section.questions.map(
+          (question, index) => `${section.title} Q${index + 1}: A well-structured answer should address ${question.text}`
+        )
+      ),
+    };
+  } catch (error) {
+    console.error('[WORKER] AI generation failed:', error);
+    throw error;
+  }
 }
 
 export async function generatePaperProcessor(job: Job<GenerateJobData>): Promise<GenerateJobResult> {

@@ -44,7 +44,10 @@ function GeneratingContent() {
         }
 
         if (data.data.status === 'completed') {
-          router.replace(`/output/${assignmentId}`);
+          // Wait a moment for backend to finish saving the paper
+          setTimeout(() => {
+            router.replace(`/output/${assignmentId}`);
+          }, 1000);
           return;
         }
 

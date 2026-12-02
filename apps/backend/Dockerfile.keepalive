@@ -1,0 +1,9 @@
+FROM oven/bun:1.3.10-alpine
+WORKDIR /app
+
+COPY keep-alive.cjs .
+RUN chmod +x keep-alive.cjs
+
+ENV WORKER_URL=https://api.vedaai.skartik.xyz
+
+CMD ["bun", "keep-alive.cjs"]

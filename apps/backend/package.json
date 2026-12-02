@@ -26,8 +26,9 @@
     "dev": "PORT=4000 bun run server.ts",
     "build": "rm -rf dist && bun x tsc -p tsconfig.json --outDir dist",
     "lint": "bun x tsc --noEmit -p tsconfig.json",
-    "start": "NODE_ENV=production bun server.js",
+    "start": "NODE_ENV=production bun dist/server.js",
     "start:worker": "NODE_ENV=production bun dist/worker.js",
-    "worker": "bun run worker.ts"
+    "worker": "bun run worker.ts",
+    "keep-alive": "bun keep-alive.cjs"
   }
 }
